@@ -1,11 +1,13 @@
 package com.personalfinance.cli;
 
+import com.personalfinance.domain.model.Budget;
 import com.personalfinance.domain.model.Category;
 import com.personalfinance.domain.model.CategoryType;
 import com.personalfinance.domain.model.Transaction;
 import com.personalfinance.domain.model.TransactionType;
 import com.personalfinance.domain.model.User;
 import com.personalfinance.service.AuthenticationService;
+import com.personalfinance.service.BudgetService;
 import com.personalfinance.service.CategoryService;
 import com.personalfinance.service.FinanceService;
 import com.personalfinance.util.MoneyUtils;
@@ -19,6 +21,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Scanner;
 import java.util.UUID;
 
@@ -30,15 +33,17 @@ public class ConsoleApplication {
     private final AuthenticationService authenticationService;
     private final CategoryService categoryService;
     private final FinanceService financeService;
+    private final BudgetService budgetService;
 
     public ConsoleApplication(Scanner scanner, PrintStream output,
                               AuthenticationService authenticationService, CategoryService categoryService,
-                              FinanceService financeService) {
+                              FinanceService financeService, BudgetService budgetService) {
         this.scanner = scanner;
         this.output = output;
         this.authenticationService = authenticationService;
         this.categoryService = categoryService;
         this.financeService = financeService;
+        this.budgetService = budgetService;
     }
 
     public void run() {
@@ -82,6 +87,12 @@ public class ConsoleApplication {
                     }
                     case "history" -> showHistory();
                     case "balance" -> output.println("Баланс: " + MoneyUtils.format(financeService.getBalance()));
+                    case "budget set" -> {
+                        if (!setBudget()) {
+                            return;
+                        }
+                    }
+                    case "budget list" -> showBudgets();
                     case "logout" -> {
                         authenticationService.logout();
                         output.println("Вы вышли из аккаунта.");
@@ -253,6 +264,54 @@ public class ConsoleApplication {
         return result;
     }
 
+    private boolean setBudget() {
+        List<Category> categories = getCategoriesForType(CategoryType.EXPENSE);
+        if (categories.isEmpty()) {
+            output.println("Категории расходов пока не созданы. Используйте category add.");
+            return true;
+        }
+        showCategories(categories);
+
+        String numberInput = readLine("Номер категории: ");
+        if (numberInput == null) {
+            return false;
+        }
+        Category category = selectCategory(categories, numberInput);
+        String limitInput = readLine("Лимит бюджета (0 допускается): ");
+        if (limitInput == null) {
+            return false;
+        }
+
+        BigDecimal limit = MoneyUtils.parseNonNegative(limitInput);
+        Budget budget = budgetService.setBudget(category.getId(), limit);
+        output.println("Бюджет установлен: " + category.getName() + " — "
+                + MoneyUtils.format(budget.getLimit()) + ".");
+        return true;
+    }
+
+    private void showBudgets() {
+        List<Category> categories = getCategoriesForType(CategoryType.EXPENSE);
+        boolean hasBudgets = false;
+        for (Category category : categories) {
+            Optional<Budget> budget = budgetService.getBudget(category.getId());
+            if (budget.isEmpty()) {
+                continue;
+            }
+            if (!hasBudgets) {
+                output.println("Бюджеты категорий:");
+                hasBudgets = true;
+            }
+            BigDecimal spent = budgetService.getSpentAmount(category.getId()).orElseThrow();
+            BigDecimal remaining = budgetService.getRemainingBudget(category.getId()).orElseThrow();
+            output.println(category.getName() + " | Лимит: " + MoneyUtils.format(budget.get().getLimit())
+                    + " | Потрачено: " + MoneyUtils.format(spent)
+                    + " | Остаток: " + MoneyUtils.format(remaining));
+        }
+        if (!hasBudgets) {
+            output.println("Бюджеты пока не установлены. Используйте budget set.");
+        }
+    }
+
     private void showHistory() {
         List<Transaction> history = financeService.getHistory();
         if (history.isEmpty()) {
@@ -321,6 +380,8 @@ public class ConsoleApplication {
         output.println("  expense add — добавить расход");
         output.println("  history — показать историю операций");
         output.println("  balance — показать баланс");
+        output.println("  budget set — установить или изменить бюджет категории расходов");
+        output.println("  budget list — показать бюджеты, расходы и остатки");
         output.println("  exit — завершить приложение");
     }
 }

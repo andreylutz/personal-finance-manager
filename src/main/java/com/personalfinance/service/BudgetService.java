@@ -39,6 +39,13 @@ public final class BudgetService {
         return wallet.getBudget(categoryId);
     }
 
+    public Optional<BigDecimal> getSpentAmount(UUID categoryId) {
+        Wallet wallet = getCurrentWallet();
+        requireCategory(wallet, categoryId);
+        return wallet.getBudget(categoryId)
+                .map(budget -> budget.calculateSpent(wallet.getHistory()));
+    }
+
     /**
      * Возвращает пустой Optional, если бюджет не установлен, включая случай уже имеющихся расходов.
      */

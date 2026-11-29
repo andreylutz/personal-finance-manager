@@ -10,15 +10,11 @@ public final class MoneyUtils {
     }
 
     public static BigDecimal parsePositive(String input) {
-        if (input == null || input.isBlank()) {
-            throw new IllegalArgumentException("Сумма не должна быть пустой.");
-        }
+        return requirePositive(parseAmount(input));
+    }
 
-        try {
-            return requirePositive(new BigDecimal(input.trim()));
-        } catch (NumberFormatException exception) {
-            throw new IllegalArgumentException("Введите число с точкой в качестве разделителя, например 123.45.", exception);
-        }
+    public static BigDecimal parseNonNegative(String input) {
+        return requireNonNegative(parseAmount(input));
     }
 
     public static BigDecimal requirePositive(BigDecimal amount) {
@@ -39,6 +35,17 @@ public final class MoneyUtils {
 
     public static String format(BigDecimal amount) {
         return normalize(amount).toPlainString();
+    }
+
+    private static BigDecimal parseAmount(String input) {
+        if (input == null || input.isBlank()) {
+            throw new IllegalArgumentException("Сумма не должна быть пустой.");
+        }
+        try {
+            return new BigDecimal(input.trim());
+        } catch (NumberFormatException exception) {
+            throw new IllegalArgumentException("Введите число с точкой в качестве разделителя, например 123.45.", exception);
+        }
     }
 
     private static BigDecimal normalize(BigDecimal amount) {
