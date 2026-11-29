@@ -6,11 +6,13 @@ import com.personalfinance.domain.model.CategoryType;
 import com.personalfinance.domain.model.Transaction;
 import com.personalfinance.domain.model.TransactionType;
 import com.personalfinance.domain.model.User;
+import com.personalfinance.service.AlertService;
 import com.personalfinance.service.AuthenticationService;
 import com.personalfinance.service.BudgetService;
 import com.personalfinance.service.CategoryReport;
 import com.personalfinance.service.CategoryService;
 import com.personalfinance.service.FinanceService;
+import com.personalfinance.service.FinancialAlert;
 import com.personalfinance.service.FinancialReport;
 import com.personalfinance.service.ReportService;
 import com.personalfinance.util.MoneyUtils;
@@ -42,11 +44,12 @@ public class ConsoleApplication {
     private final FinanceService financeService;
     private final BudgetService budgetService;
     private final ReportService reportService;
+    private final AlertService alertService;
 
     public ConsoleApplication(Scanner scanner, PrintStream output,
                               AuthenticationService authenticationService, CategoryService categoryService,
                               FinanceService financeService, BudgetService budgetService,
-                              ReportService reportService) {
+                              ReportService reportService, AlertService alertService) {
         this.scanner = scanner;
         this.output = output;
         this.authenticationService = authenticationService;
@@ -54,6 +57,7 @@ public class ConsoleApplication {
         this.financeService = financeService;
         this.budgetService = budgetService;
         this.reportService = reportService;
+        this.alertService = alertService;
     }
 
     public void run() {
@@ -152,6 +156,7 @@ public class ConsoleApplication {
             } else {
                 User user = authenticationService.login(login, password);
                 output.println("Вход выполнен: " + user.getLogin() + ".");
+                showNewAlerts();
             }
             return true;
         } finally {
@@ -268,6 +273,7 @@ public class ConsoleApplication {
                 : financeService.addExpense(category.getId(), amount, description);
         output.println(formatCategoryType(type.getCategoryType()) + " добавлен: "
                 + MoneyUtils.format(transaction.getAmount()) + " — " + category.getName() + ".");
+        showNewAlerts();
         return true;
     }
 
@@ -303,7 +309,22 @@ public class ConsoleApplication {
         Budget budget = budgetService.setBudget(category.getId(), limit);
         output.println("Бюджет установлен: " + category.getName() + " — "
                 + MoneyUtils.format(budget.getLimit()) + ".");
+        showNewAlerts();
         return true;
+    }
+
+    private void showNewAlerts() {
+        for (FinancialAlert alert : alertService.checkAlerts()) {
+            String message = switch (alert.getType()) {
+                case BUDGET_THRESHOLD_REACHED -> "Использовано не менее 80% бюджета категории «"
+                        + alert.getCategory().orElseThrow().getName() + "».";
+                case BUDGET_EXCEEDED -> "Превышен бюджет категории «"
+                        + alert.getCategory().orElseThrow().getName() + "».";
+                case EXPENSES_EXCEED_INCOME -> "Общие расходы превышают доходы.";
+                case ZERO_BALANCE -> "Баланс кошелька равен нулю.";
+            };
+            output.println("Предупреждение: " + message);
+        }
     }
 
     private void showBudgets() {

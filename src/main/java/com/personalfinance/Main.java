@@ -6,6 +6,7 @@ import com.personalfinance.infrastructure.memory.InMemoryWalletRepository;
 import com.personalfinance.repository.UserRepository;
 import com.personalfinance.repository.WalletRepository;
 import com.personalfinance.security.PasswordHasher;
+import com.personalfinance.service.AlertService;
 import com.personalfinance.service.AuthenticationService;
 import com.personalfinance.service.BudgetService;
 import com.personalfinance.service.CategoryService;
@@ -26,11 +27,12 @@ public class Main {
                 authenticationService, walletRepository, Clock.systemDefaultZone());
         BudgetService budgetService = new BudgetService(authenticationService, walletRepository);
         ReportService reportService = new ReportService(authenticationService, walletRepository);
+        AlertService alertService = new AlertService(authenticationService, reportService);
 
         try (Scanner scanner = new Scanner(System.in)) {
             ConsoleApplication application = new ConsoleApplication(
                     scanner, System.out, authenticationService, categoryService, financeService,
-                    budgetService, reportService);
+                    budgetService, reportService, alertService);
             application.run();
         }
     }
