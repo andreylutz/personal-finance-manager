@@ -8,6 +8,9 @@ public final class CategoryNameValidator {
     private CategoryNameValidator() {
     }
 
+    /**
+     * Проверяет уникальность имени в пределах типа, исключая категорию с тем же идентификатором.
+     */
     public static void requireUnique(Category candidate, Collection<Category> categories) {
         if (candidate == null) {
             throw new IllegalArgumentException("Проверяемая категория не задана.");
