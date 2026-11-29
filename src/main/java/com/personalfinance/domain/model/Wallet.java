@@ -94,6 +94,10 @@ public final class Wallet {
         return Optional.ofNullable(budgets.get(categoryId));
     }
 
+    public List<Budget> getBudgets() {
+        return List.copyOf(budgets.values());
+    }
+
     public BigDecimal getTotalIncome() {
         return calculateTotal(TransactionType.INCOME);
     }
