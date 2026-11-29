@@ -1,7 +1,6 @@
 package com.personalfinance.domain.model;
 
 import com.personalfinance.domain.validation.CategoryNameValidator;
-
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -29,9 +28,7 @@ public final class Wallet {
         categories.put(category.getId(), category);
     }
 
-    /**
-     * Возвращает неизменяемый снимок категорий в порядке добавления.
-     */
+    /** Возвращает неизменяемый снимок категорий в порядке добавления. */
     public List<Category> getCategories() {
         return List.copyOf(categories.values());
     }
@@ -43,12 +40,11 @@ public final class Wallet {
         return Optional.ofNullable(categories.get(categoryId));
     }
 
-    /**
-     * Заменяет представление категории, сохраняя UUID, тип и порядок в списке.
-     */
+    /** Заменяет представление категории, сохраняя UUID, тип и порядок в списке. */
     public Category renameCategory(UUID categoryId, String newName) {
-        Category existingCategory = findCategory(categoryId)
-                .orElseThrow(() -> new IllegalArgumentException("Категория не найдена."));
+        Category existingCategory =
+                findCategory(categoryId)
+                        .orElseThrow(() -> new IllegalArgumentException("Категория не найдена."));
 
         Category renamedCategory = new Category(categoryId, newName, existingCategory.getType());
         CategoryNameValidator.requireUnique(renamedCategory, categories.values());
@@ -60,19 +56,27 @@ public final class Wallet {
         if (transaction == null) {
             throw new IllegalArgumentException("Операция не задана.");
         }
+        Category category =
+                findCategory(transaction.getCategoryId())
+                        .orElseThrow(
+                                () ->
+                                        new IllegalArgumentException(
+                                                "Категория операции не найдена в кошельке."));
+        if (category.getType() != transaction.getType().getCategoryType()) {
+            throw new IllegalArgumentException("Тип операции не соответствует категории кошелька.");
+        }
 
         for (Transaction existingTransaction : transactions) {
             if (existingTransaction.getId().equals(transaction.getId())) {
-                throw new IllegalArgumentException("Операция с таким идентификатором уже существует.");
+                throw new IllegalArgumentException(
+                        "Операция с таким идентификатором уже существует.");
             }
         }
 
         transactions.add(transaction);
     }
 
-    /**
-     * Возвращает неизменяемый снимок истории в порядке добавления операций.
-     */
+    /** Возвращает неизменяемый снимок истории в порядке добавления операций. */
     public List<Transaction> getHistory() {
         return List.copyOf(transactions);
     }
@@ -81,11 +85,22 @@ public final class Wallet {
         if (budget == null) {
             throw new IllegalArgumentException("Бюджет не задан.");
         }
+        Category category =
+                findCategory(budget.getCategoryId())
+                        .orElseThrow(
+                                () ->
+                                        new IllegalArgumentException(
+                                                "Категория бюджета не найдена в кошельке."));
+        if (category.getType() != CategoryType.EXPENSE) {
+            throw new IllegalArgumentException(
+                    "Бюджет можно установить только для категории расходов.");
+        }
         budgets.put(budget.getCategoryId(), budget);
     }
 
     /**
-     * Пустой Optional означает отсутствие бюджета; установленный нулевой лимит возвращается как бюджет.
+     * Пустой Optional означает отсутствие бюджета; установленный нулевой лимит возвращается как
+     * бюджет.
      */
     public Optional<Budget> getBudget(UUID categoryId) {
         if (categoryId == null) {
@@ -108,6 +123,20 @@ public final class Wallet {
 
     public BigDecimal getBalance() {
         return getTotalIncome().subtract(getTotalExpenses());
+    }
+
+    public Wallet copy() {
+        Wallet copy = new Wallet();
+        for (Category category : categories.values()) {
+            copy.addCategory(category);
+        }
+        for (Transaction transaction : transactions) {
+            copy.addTransaction(transaction);
+        }
+        for (Budget budget : budgets.values()) {
+            copy.setBudget(budget);
+        }
+        return copy;
     }
 
     private BigDecimal calculateTotal(TransactionType type) {

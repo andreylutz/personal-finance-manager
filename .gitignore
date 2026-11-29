@@ -1,12 +1,13 @@
-# Maven build output
+# Результаты сборки Maven
 /target/
 
-# IntelliJ IDEA
+# Настройки IntelliJ IDEA
 /.idea/
 *.iml
 
 # macOS
 .DS_Store
 
-# Private application data
+# Личные данные и экспорт
 /data/
+/exports/

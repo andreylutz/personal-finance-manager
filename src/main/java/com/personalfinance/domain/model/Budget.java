@@ -1,7 +1,6 @@
 package com.personalfinance.domain.model;
 
 import com.personalfinance.util.MoneyUtils;
-
 import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.UUID;
@@ -17,7 +16,8 @@ public final class Budget {
             throw new IllegalArgumentException("Категория бюджета не задана.");
         }
         if (category.getType() != CategoryType.EXPENSE) {
-            throw new IllegalArgumentException("Бюджет можно установить только для категории расходов.");
+            throw new IllegalArgumentException(
+                    "Бюджет можно установить только для категории расходов.");
         }
 
         this.categoryId = category.getId();
@@ -33,7 +33,8 @@ public final class Budget {
     }
 
     /**
-     * Рассчитывает расходы категории по всей переданной истории без сохранения промежуточного состояния.
+     * Рассчитывает расходы категории по всей переданной истории без сохранения промежуточного
+     * состояния.
      */
     public BigDecimal calculateSpent(Collection<Transaction> history) {
         if (history == null) {

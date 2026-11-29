@@ -3,7 +3,6 @@ package com.personalfinance.infrastructure.persistence;
 import com.personalfinance.domain.model.User;
 import com.personalfinance.infrastructure.persistence.dto.UsersData;
 import com.personalfinance.repository.UserStorage;
-
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;

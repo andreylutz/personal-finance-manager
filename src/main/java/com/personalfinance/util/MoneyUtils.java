@@ -6,8 +6,7 @@ import java.math.RoundingMode;
 public final class MoneyUtils {
     private static final int SCALE = 2;
 
-    private MoneyUtils() {
-    }
+    private MoneyUtils() {}
 
     public static BigDecimal parsePositive(String input) {
         return requirePositive(parseAmount(input));
@@ -44,7 +43,8 @@ public final class MoneyUtils {
         try {
             return new BigDecimal(input.trim());
         } catch (NumberFormatException exception) {
-            throw new IllegalArgumentException("Введите число с точкой в качестве разделителя, например 123.45.", exception);
+            throw new IllegalArgumentException(
+                    "Введите число с точкой в качестве разделителя, например 123.45.", exception);
         }
     }
 
@@ -57,7 +57,8 @@ public final class MoneyUtils {
             return amount.setScale(SCALE, RoundingMode.UNNECESSARY);
         } catch (ArithmeticException exception) {
             throw new IllegalArgumentException(
-                    "Сумма должна быть представлена с двумя знаками после точки без округления.", exception);
+                    "Сумма должна быть представлена с двумя знаками после точки без округления.",
+                    exception);
         }
     }
 }

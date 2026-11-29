@@ -3,14 +3,14 @@ package com.personalfinance.service;
 import com.personalfinance.domain.model.User;
 import com.personalfinance.domain.model.Wallet;
 import com.personalfinance.repository.WalletRepository;
-
 import java.util.Optional;
 
 public final class SessionService {
     private final AuthenticationService authenticationService;
     private final WalletRepository walletRepository;
 
-    public SessionService(AuthenticationService authenticationService, WalletRepository walletRepository) {
+    public SessionService(
+            AuthenticationService authenticationService, WalletRepository walletRepository) {
         if (authenticationService == null) {
             throw new IllegalArgumentException("Сервис авторизации не задан.");
         }
@@ -40,12 +40,13 @@ public final class SessionService {
         return authenticationService.getCurrentUser();
     }
 
-    /**
-     * Закрывает сессию только после успешного сохранения кошелька.
-     */
+    /** Закрывает сессию только после успешного сохранения кошелька. */
     public void logout() {
-        User user = authenticationService.getCurrentUser()
-                .orElseThrow(() -> new IllegalStateException("Пользователь не авторизован."));
+        User user =
+                authenticationService
+                        .getCurrentUser()
+                        .orElseThrow(
+                                () -> new IllegalStateException("Пользователь не авторизован."));
         Wallet wallet = walletRepository.getOrCreate(user.getId());
         walletRepository.save(user.getId(), wallet);
         authenticationService.logout();

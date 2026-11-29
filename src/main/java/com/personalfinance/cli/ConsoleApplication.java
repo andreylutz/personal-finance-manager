@@ -11,18 +11,18 @@ import com.personalfinance.service.AlertService;
 import com.personalfinance.service.BudgetService;
 import com.personalfinance.service.CategoryReport;
 import com.personalfinance.service.CategoryService;
+import com.personalfinance.service.DataExchangeService;
 import com.personalfinance.service.FinanceService;
-import com.personalfinance.service.FinancialAlert;
 import com.personalfinance.service.FinancialReport;
 import com.personalfinance.service.ReportService;
 import com.personalfinance.service.SessionService;
+import com.personalfinance.service.TransferService;
 import com.personalfinance.util.MoneyUtils;
-
 import java.io.PrintStream;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.format.DateTimeParseException;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -36,29 +36,46 @@ import java.util.Set;
 import java.util.UUID;
 
 public class ConsoleApplication {
-    private static final DateTimeFormatter HISTORY_DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.uuuu HH:mm:ss");
+    private static final DateTimeFormatter HISTORY_DATE_FORMAT =
+            DateTimeFormatter.ofPattern("dd.MM.uuuu HH:mm:ss");
 
-    private final Scanner scanner;
+    private final ConsoleInput input;
     private final PrintStream output;
     private final SessionService sessionService;
     private final CategoryService categoryService;
     private final FinanceService financeService;
     private final BudgetService budgetService;
     private final ReportService reportService;
-    private final AlertService alertService;
+    private final AlertPrinter alerts;
+    private final DataCommands dataCommands;
 
-    public ConsoleApplication(Scanner scanner, PrintStream output,
-                              SessionService sessionService, CategoryService categoryService,
-                              FinanceService financeService, BudgetService budgetService,
-                              ReportService reportService, AlertService alertService) {
-        this.scanner = scanner;
+    public ConsoleApplication(
+            Scanner scanner,
+            PrintStream output,
+            SessionService sessionService,
+            CategoryService categoryService,
+            FinanceService financeService,
+            BudgetService budgetService,
+            ReportService reportService,
+            AlertService alertService,
+            TransferService transferService,
+            DataExchangeService dataExchangeService) {
+        this.input = new ConsoleInput(scanner, output);
         this.output = output;
         this.sessionService = sessionService;
         this.categoryService = categoryService;
         this.financeService = financeService;
         this.budgetService = budgetService;
         this.reportService = reportService;
-        this.alertService = alertService;
+        this.alerts = new AlertPrinter(alertService, output);
+        this.dataCommands =
+                new DataCommands(
+                        input,
+                        output,
+                        sessionService,
+                        transferService,
+                        dataExchangeService,
+                        alerts);
     }
 
     public void run() {
@@ -101,7 +118,9 @@ public class ConsoleApplication {
                         }
                     }
                     case "history" -> showHistory();
-                    case "balance" -> output.println("Баланс: " + MoneyUtils.format(financeService.getBalance()));
+                    case "balance" ->
+                            output.println(
+                                    "Баланс: " + MoneyUtils.format(financeService.getBalance()));
                     case "budget set" -> {
                         if (!setBudget()) {
                             return;
@@ -112,6 +131,11 @@ public class ConsoleApplication {
                     case "report categories" -> showReport(true);
                     case "report filter" -> {
                         if (!showFilteredReport()) {
+                            return;
+                        }
+                    }
+                    case "export", "import", "transfer" -> {
+                        if (!dataCommands.execute(command)) {
                             return;
                         }
                     }
@@ -126,12 +150,14 @@ public class ConsoleApplication {
                         output.println("До свидания!");
                         return;
                     }
-                    default -> output.println("Неизвестная команда. Введите help для списка команд.");
+                    default ->
+                            output.println("Неизвестная команда. Введите help для списка команд.");
                 }
             } catch (PersistenceException exception) {
                 output.println("Ошибка хранения: " + exception.getMessage());
                 if (sessionService.getCurrentUser().isPresent()) {
-                    output.println("Сессия остаётся открытой. Исправьте причину ошибки и повторите logout или exit.");
+                    output.println(
+                            "Сессия остаётся открытой. Исправьте причину ошибки и повторите logout или exit.");
                 }
             } catch (IllegalArgumentException | IllegalStateException exception) {
                 output.println("Ошибка: " + exception.getMessage());
@@ -139,9 +165,7 @@ public class ConsoleApplication {
         }
     }
 
-    /**
-     * Возвращает false при завершении ввода, чтобы остановить цикл команд.
-     */
+    /** Возвращает false при завершении ввода, чтобы остановить цикл команд. */
     private boolean handleAuthentication(String command) {
         if (sessionService.getCurrentUser().isPresent()) {
             output.println("Вы уже вошли в аккаунт. Для смены пользователя выполните logout.");
@@ -161,7 +185,10 @@ public class ConsoleApplication {
         try {
             if (command.equals("register")) {
                 User user = sessionService.register(login, password);
-                output.println("Пользователь " + user.getLogin() + " зарегистрирован. Войдите командой login.");
+                output.println(
+                        "Пользователь "
+                                + user.getLogin()
+                                + " зарегистрирован. Войдите командой login.");
             } else {
                 User user = sessionService.login(login, password);
                 output.println("Вход выполнен: " + user.getLogin() + ".");
@@ -221,7 +248,8 @@ public class ConsoleApplication {
             return false;
         }
 
-        Category renamedCategory = categoryService.renameCategory(selectedCategory.getId(), newName);
+        Category renamedCategory =
+                categoryService.renameCategory(selectedCategory.getId(), newName);
         output.println("Категория переименована: " + formatCategory(renamedCategory) + ".");
         return true;
     }
@@ -253,7 +281,8 @@ public class ConsoleApplication {
     }
 
     private boolean addFinancialOperation(String command) {
-        TransactionType type = command.equals("income add") ? TransactionType.INCOME : TransactionType.EXPENSE;
+        TransactionType type =
+                command.equals("income add") ? TransactionType.INCOME : TransactionType.EXPENSE;
         List<Category> categories = getCategoriesForType(type.getCategoryType());
         if (categories.isEmpty()) {
             String group = type == TransactionType.INCOME ? "доходов" : "расходов";
@@ -277,11 +306,17 @@ public class ConsoleApplication {
             return false;
         }
 
-        Transaction transaction = type == TransactionType.INCOME
-                ? financeService.addIncome(category.getId(), amount, description)
-                : financeService.addExpense(category.getId(), amount, description);
-        output.println(formatCategoryType(type.getCategoryType()) + " добавлен: "
-                + MoneyUtils.format(transaction.getAmount()) + " — " + category.getName() + ".");
+        Transaction transaction =
+                type == TransactionType.INCOME
+                        ? financeService.addIncome(category.getId(), amount, description)
+                        : financeService.addExpense(category.getId(), amount, description);
+        output.println(
+                formatCategoryType(type.getCategoryType())
+                        + " добавлен: "
+                        + MoneyUtils.format(transaction.getAmount())
+                        + " — "
+                        + category.getName()
+                        + ".");
         showNewAlerts();
         return true;
     }
@@ -316,24 +351,18 @@ public class ConsoleApplication {
 
         BigDecimal limit = MoneyUtils.parseNonNegative(limitInput);
         Budget budget = budgetService.setBudget(category.getId(), limit);
-        output.println("Бюджет установлен: " + category.getName() + " — "
-                + MoneyUtils.format(budget.getLimit()) + ".");
+        output.println(
+                "Бюджет установлен: "
+                        + category.getName()
+                        + " — "
+                        + MoneyUtils.format(budget.getLimit())
+                        + ".");
         showNewAlerts();
         return true;
     }
 
     private void showNewAlerts() {
-        for (FinancialAlert alert : alertService.checkAlerts()) {
-            String message = switch (alert.getType()) {
-                case BUDGET_THRESHOLD_REACHED -> "Использовано не менее 80% бюджета категории «"
-                        + alert.getCategory().orElseThrow().getName() + "».";
-                case BUDGET_EXCEEDED -> "Превышен бюджет категории «"
-                        + alert.getCategory().orElseThrow().getName() + "».";
-                case EXPENSES_EXCEED_INCOME -> "Общие расходы превышают доходы.";
-                case ZERO_BALANCE -> "Баланс кошелька равен нулю.";
-            };
-            output.println("Предупреждение: " + message);
-        }
+        alerts.show();
     }
 
     private void showBudgets() {
@@ -350,9 +379,14 @@ public class ConsoleApplication {
             }
             BigDecimal spent = budgetService.getSpentAmount(category.getId()).orElseThrow();
             BigDecimal remaining = budgetService.getRemainingBudget(category.getId()).orElseThrow();
-            output.println(category.getName() + " | Лимит: " + MoneyUtils.format(budget.get().getLimit())
-                    + " | Потрачено: " + MoneyUtils.format(spent)
-                    + " | Остаток: " + MoneyUtils.format(remaining));
+            output.println(
+                    category.getName()
+                            + " | Лимит: "
+                            + MoneyUtils.format(budget.get().getLimit())
+                            + " | Потрачено: "
+                            + MoneyUtils.format(spent)
+                            + " | Остаток: "
+                            + MoneyUtils.format(remaining));
         }
         if (!hasBudgets) {
             output.println("Бюджеты пока не установлены. Используйте budget set.");
@@ -390,8 +424,11 @@ public class ConsoleApplication {
         }
         LocalDate endDate = parseOptionalDate(endInput);
         FinancialReport report = reportService.generateReport(categoryIds, startDate, endDate);
-        output.println("Период: " + (startDate == null ? "без ограничения" : startDate)
-                + " — " + (endDate == null ? "без ограничения" : endDate));
+        output.println(
+                "Период: "
+                        + (startDate == null ? "без ограничения" : startDate)
+                        + " — "
+                        + (endDate == null ? "без ограничения" : endDate));
         output.println("Итоги относятся к выбранным категориям и датам.");
         output.println("Бюджеты рассчитаны по всей истории кошелька.");
         showReportTotals(report, true);
@@ -416,15 +453,22 @@ public class ConsoleApplication {
         try {
             return LocalDate.parse(input.strip());
         } catch (DateTimeParseException exception) {
-            throw new IllegalArgumentException("Введите дату в формате ГГГГ-ММ-ДД, например 2026-11-29.", exception);
+            throw new IllegalArgumentException(
+                    "Введите дату в формате ГГГГ-ММ-ДД, например 2026-11-29.", exception);
         }
     }
 
     private void showReportTotals(FinancialReport report, boolean filtered) {
         output.println(filtered ? "Отчёт по выборке:" : "Финансовый отчёт:");
-        output.println((filtered ? "Доходы выборки: " : "Общие доходы: ") + MoneyUtils.format(report.getTotalIncome()));
-        output.println((filtered ? "Расходы выборки: " : "Общие расходы: ") + MoneyUtils.format(report.getTotalExpenses()));
-        output.println((filtered ? "Баланс выборки: " : "Баланс: ") + MoneyUtils.format(report.getBalance()));
+        output.println(
+                (filtered ? "Доходы выборки: " : "Общие доходы: ")
+                        + MoneyUtils.format(report.getTotalIncome()));
+        output.println(
+                (filtered ? "Расходы выборки: " : "Общие расходы: ")
+                        + MoneyUtils.format(report.getTotalExpenses()));
+        output.println(
+                (filtered ? "Баланс выборки: " : "Баланс: ")
+                        + MoneyUtils.format(report.getBalance()));
         if (!report.hasTransactions()) {
             output.println("Операций по условиям отчёта нет.");
         }
@@ -443,12 +487,21 @@ public class ConsoleApplication {
         }
         for (CategoryReport categoryReport : categories) {
             Category category = categoryReport.getCategory();
-            String line = category.getName() + " | " + formatCategoryType(category.getType())
-                    + ": " + MoneyUtils.format(categoryReport.getTotalAmount());
+            String line =
+                    category.getName()
+                            + " | "
+                            + formatCategoryType(category.getType())
+                            + ": "
+                            + MoneyUtils.format(categoryReport.getTotalAmount());
             if (category.getType() == CategoryType.EXPENSE) {
                 if (categoryReport.getBudgetLimit().isPresent()) {
-                    line += " | Лимит: " + MoneyUtils.format(categoryReport.getBudgetLimit().orElseThrow())
-                            + " | Остаток: " + MoneyUtils.format(categoryReport.getRemainingBudget().orElseThrow());
+                    line +=
+                            " | Лимит: "
+                                    + MoneyUtils.format(
+                                            categoryReport.getBudgetLimit().orElseThrow())
+                                    + " | Остаток: "
+                                    + MoneyUtils.format(
+                                            categoryReport.getRemainingBudget().orElseThrow());
                 } else {
                     line += " | Бюджет: не установлен";
                 }
@@ -471,12 +524,23 @@ public class ConsoleApplication {
         output.println("История операций:");
         for (int index = 0; index < history.size(); index++) {
             Transaction transaction = history.get(index);
-            String categoryName = categoryNames.getOrDefault(transaction.getCategoryId(), "Категория не найдена");
-            String line = (index + 1) + ". " + transaction.getOccurredAt().format(HISTORY_DATE_FORMAT)
-                    + " | " + formatCategoryType(transaction.getType().getCategoryType())
-                    + " | " + MoneyUtils.format(transaction.getAmount()) + " | " + categoryName;
+            String categoryName =
+                    categoryNames.getOrDefault(transaction.getCategoryId(), "Категория не найдена");
+            String line =
+                    (index + 1)
+                            + ". "
+                            + transaction.getOccurredAt().format(HISTORY_DATE_FORMAT)
+                            + " | "
+                            + formatCategoryType(transaction.getType().getCategoryType())
+                            + " | "
+                            + MoneyUtils.format(transaction.getAmount())
+                            + " | "
+                            + categoryName;
             if (!transaction.getDescription().isEmpty()) {
                 line += " | " + transaction.getDescription();
+            }
+            if (transaction.getTransferId().isPresent()) {
+                line += " | Перевод: " + transaction.getTransferId().orElseThrow();
             }
             output.println(line);
         }
@@ -486,7 +550,9 @@ public class ConsoleApplication {
         return switch (input.trim().toLowerCase(Locale.ROOT)) {
             case "income" -> CategoryType.INCOME;
             case "expense" -> CategoryType.EXPENSE;
-            default -> throw new IllegalArgumentException("Тип категории должен быть income или expense.");
+            default ->
+                    throw new IllegalArgumentException(
+                            "Тип категории должен быть income или expense.");
         };
     }
 
@@ -502,14 +568,7 @@ public class ConsoleApplication {
     }
 
     private String readLine(String prompt) {
-        output.print(prompt);
-        output.flush();
-        if (!scanner.hasNextLine()) {
-            output.println();
-            output.println("Ввод завершён.");
-            return null;
-        }
-        return scanner.nextLine();
+        return input.readLine(prompt);
     }
 
     private void showHelp() {
@@ -530,6 +589,9 @@ public class ConsoleApplication {
         output.println("  report — показать общие доходы, расходы и баланс");
         output.println("  report categories — показать отчёт с категориями и бюджетами");
         output.println("  report filter — выбрать категории и период отчёта");
+        output.println("  export — сохранить сводный отчёт и финансовые данные в JSON");
+        output.println("  import — проверить и заменить кошелёк данными своего экспорта");
+        output.println("  transfer — перевести деньги другому пользователю");
         output.println("  exit — завершить приложение");
     }
 }

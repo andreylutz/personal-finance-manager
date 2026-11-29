@@ -4,7 +4,6 @@ import com.personalfinance.domain.model.User;
 import com.personalfinance.infrastructure.memory.InMemoryUserRepository;
 import com.personalfinance.repository.UserRepository;
 import com.personalfinance.repository.UserStorage;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;

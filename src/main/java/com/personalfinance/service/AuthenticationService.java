@@ -4,13 +4,12 @@ import com.personalfinance.domain.model.PasswordHash;
 import com.personalfinance.domain.model.User;
 import com.personalfinance.repository.UserRepository;
 import com.personalfinance.security.PasswordHasher;
-
 import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Один экземпляр сервиса хранит состояние одной пользовательской сессии.
- * Массивы паролей не сохраняются и не изменяются; их очищает вызывающий код.
+ * Один экземпляр сервиса хранит состояние одной пользовательской сессии. Массивы паролей не
+ * сохраняются и не изменяются; их очищает вызывающий код.
  */
 public final class AuthenticationService {
     private static final String INVALID_CREDENTIALS_MESSAGE = "Неверный логин или пароль.";
@@ -30,9 +29,7 @@ public final class AuthenticationService {
         this.passwordHasher = passwordHasher;
     }
 
-    /**
-     * Регистрирует пользователя без автоматического входа.
-     */
+    /** Регистрирует пользователя без автоматического входа. */
     public User register(String login, char[] password) {
         requireLoggedOut();
         String normalizedLogin = User.normalizeLogin(login);
@@ -44,8 +41,11 @@ public final class AuthenticationService {
 
     public User login(String login, char[] password) {
         requireLoggedOut();
-        User user = userRepository.findByLogin(login)
-                .orElseThrow(() -> new IllegalArgumentException(INVALID_CREDENTIALS_MESSAGE));
+        User user =
+                userRepository
+                        .findByLogin(login)
+                        .orElseThrow(
+                                () -> new IllegalArgumentException(INVALID_CREDENTIALS_MESSAGE));
         if (!passwordHasher.verify(password, user.getPasswordHash())) {
             throw new IllegalArgumentException(INVALID_CREDENTIALS_MESSAGE);
         }

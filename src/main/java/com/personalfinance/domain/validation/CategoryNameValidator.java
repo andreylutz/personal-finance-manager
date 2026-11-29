@@ -1,12 +1,10 @@
 package com.personalfinance.domain.validation;
 
 import com.personalfinance.domain.model.Category;
-
 import java.util.Collection;
 
 public final class CategoryNameValidator {
-    private CategoryNameValidator() {
-    }
+    private CategoryNameValidator() {}
 
     /**
      * Проверяет уникальность имени в пределах типа, исключая категорию с тем же идентификатором.
@@ -27,7 +25,8 @@ public final class CategoryNameValidator {
             if (!existingCategory.getId().equals(candidate.getId())
                     && existingCategory.getType() == candidate.getType()
                     && existingCategory.getName().equalsIgnoreCase(candidate.getName())) {
-                throw new IllegalArgumentException("Категория с таким названием уже существует для выбранного типа.");
+                throw new IllegalArgumentException(
+                        "Категория с таким названием уже существует для выбранного типа.");
             }
         }
     }

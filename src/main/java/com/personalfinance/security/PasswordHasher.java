@@ -1,17 +1,16 @@
 package com.personalfinance.security;
 
 import com.personalfinance.domain.model.PasswordHash;
-
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Arrays;
-
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
 
 /**
- * Не сохраняет и не изменяет исходный массив пароля. Вызывающий код очищает этот массив после использования.
+ * Не сохраняет и не изменяет исходный массив пароля. Вызывающий код очищает этот массив после
+ * использования.
  */
 public final class PasswordHasher {
     private static final String ALGORITHM = "PBKDF2WithHmacSHA256";
@@ -47,7 +46,9 @@ public final class PasswordHasher {
     }
 
     private byte[] deriveHash(char[] password, byte[] salt, int iterations) {
-        PBEKeySpec keySpec = new PBEKeySpec(password, salt, iterations, PasswordHash.HASH_LENGTH_BYTES * Byte.SIZE);
+        PBEKeySpec keySpec =
+                new PBEKeySpec(
+                        password, salt, iterations, PasswordHash.HASH_LENGTH_BYTES * Byte.SIZE);
         try {
             SecretKeyFactory factory = SecretKeyFactory.getInstance(ALGORITHM);
             return factory.generateSecret(keySpec).getEncoded();

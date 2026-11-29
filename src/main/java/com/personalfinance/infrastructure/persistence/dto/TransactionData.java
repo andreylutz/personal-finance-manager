@@ -10,6 +10,7 @@ public final class TransactionData {
     private UUID categoryId;
     private String occurredAt;
     private String description;
+    private UUID transferId;
 
     public UUID getId() {
         return id;
@@ -57,5 +58,13 @@ public final class TransactionData {
 
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    public UUID getTransferId() {
+        return transferId;
+    }
+
+    public void setTransferId(UUID transferId) {
+        this.transferId = transferId;
     }
 }

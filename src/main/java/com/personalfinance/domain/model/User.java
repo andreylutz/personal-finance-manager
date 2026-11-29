@@ -39,7 +39,8 @@ public final class User {
     }
 
     /**
-     * Проверяет логин и возвращает единое представление без пробелов по краям и без различия регистра.
+     * Проверяет логин и возвращает единое представление без пробелов по краям и без различия
+     * регистра.
      */
     public static String normalizeLogin(String login) {
         if (login == null) {
@@ -47,12 +48,18 @@ public final class User {
         }
 
         String normalizedLogin = login.strip().toLowerCase(Locale.ROOT);
-        if (normalizedLogin.length() < MIN_LOGIN_LENGTH || normalizedLogin.length() > MAX_LOGIN_LENGTH) {
+        if (normalizedLogin.length() < MIN_LOGIN_LENGTH
+                || normalizedLogin.length() > MAX_LOGIN_LENGTH) {
             throw new IllegalArgumentException(
-                    "Логин должен содержать от " + MIN_LOGIN_LENGTH + " до " + MAX_LOGIN_LENGTH + " символов.");
+                    "Логин должен содержать от "
+                            + MIN_LOGIN_LENGTH
+                            + " до "
+                            + MAX_LOGIN_LENGTH
+                            + " символов.");
         }
         if (!LOGIN_CHARACTERS.matcher(normalizedLogin).matches()) {
-            throw new IllegalArgumentException("Логин может содержать латинские буквы, цифры, символы _ и -.");
+            throw new IllegalArgumentException(
+                    "Логин может содержать латинские буквы, цифры, символы _ и -.");
         }
         return normalizedLogin;
     }

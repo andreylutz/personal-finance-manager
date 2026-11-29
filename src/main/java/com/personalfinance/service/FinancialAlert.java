@@ -1,13 +1,12 @@
 package com.personalfinance.service;
 
 import com.personalfinance.domain.model.Category;
-
 import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Предупреждения равны по типу и UUID категории: переименование не создаёт новое событие.
- * Для предупреждений о кошельке категория отсутствует.
+ * Предупреждения равны по типу и UUID категории: переименование не создаёт новое событие. Для
+ * предупреждений о кошельке категория отсутствует.
  */
 public final class FinancialAlert {
     private final AlertType type;

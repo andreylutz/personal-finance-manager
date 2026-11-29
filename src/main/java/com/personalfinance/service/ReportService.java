@@ -7,7 +7,6 @@ import com.personalfinance.domain.model.Transaction;
 import com.personalfinance.domain.model.User;
 import com.personalfinance.domain.model.Wallet;
 import com.personalfinance.repository.WalletRepository;
-
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -24,7 +23,8 @@ public final class ReportService {
     private final AuthenticationService authenticationService;
     private final WalletRepository walletRepository;
 
-    public ReportService(AuthenticationService authenticationService, WalletRepository walletRepository) {
+    public ReportService(
+            AuthenticationService authenticationService, WalletRepository walletRepository) {
         if (authenticationService == null) {
             throw new IllegalArgumentException("Сервис авторизации не задан.");
         }
@@ -40,10 +40,11 @@ public final class ReportService {
     }
 
     /**
-     * Пустой набор категорий означает все категории, null вместо даты — отсутствие границы.
-     * Даты включаются целиком. Остатки бюджетов рассчитываются по всей истории кошелька.
+     * Пустой набор категорий означает все категории, null вместо даты — отсутствие границы. Даты
+     * включаются целиком. Остатки бюджетов рассчитываются по всей истории кошелька.
      */
-    public FinancialReport generateReport(Set<UUID> categoryIds, LocalDate startDate, LocalDate endDate) {
+    public FinancialReport generateReport(
+            Set<UUID> categoryIds, LocalDate startDate, LocalDate endDate) {
         Wallet wallet = getCurrentWallet();
         List<Transaction> history = wallet.getHistory();
         Set<UUID> selectedIds = validateCategoryIds(wallet, categoryIds);
@@ -55,8 +56,11 @@ public final class ReportService {
         return createReport(wallet, selectedIds, selectedHistory, history);
     }
 
-    private FinancialReport createReport(Wallet wallet, Set<UUID> selectedIds,
-                                         List<Transaction> selectedHistory, List<Transaction> fullHistory) {
+    private FinancialReport createReport(
+            Wallet wallet,
+            Set<UUID> selectedIds,
+            List<Transaction> selectedHistory,
+            List<Transaction> fullHistory) {
         Map<UUID, BigDecimal> categoryTotals = calculateCategoryTotals(selectedHistory);
         List<CategoryReport> incomeByCategory = new ArrayList<>();
         List<CategoryReport> expensesByCategory = new ArrayList<>();
@@ -69,9 +73,12 @@ public final class ReportService {
             }
             BigDecimal totalAmount = categoryTotals.getOrDefault(category.getId(), ZERO_AMOUNT);
             Optional<Budget> budget = wallet.getBudget(category.getId());
-            CategoryReport categoryReport = new CategoryReport(category, totalAmount,
-                    budget.map(Budget::getLimit),
-                    budget.map(value -> value.calculateRemaining(fullHistory)));
+            CategoryReport categoryReport =
+                    new CategoryReport(
+                            category,
+                            totalAmount,
+                            budget.map(Budget::getLimit),
+                            budget.map(value -> value.calculateRemaining(fullHistory)));
             if (category.getType() == CategoryType.INCOME) {
                 incomeByCategory.add(categoryReport);
                 totalIncome = totalIncome.add(totalAmount);
@@ -81,8 +88,12 @@ public final class ReportService {
             }
         }
 
-        return new FinancialReport(totalIncome, totalExpenses, totalIncome.subtract(totalExpenses),
-                incomeByCategory, expensesByCategory);
+        return new FinancialReport(
+                totalIncome,
+                totalExpenses,
+                totalIncome.subtract(totalExpenses),
+                incomeByCategory,
+                expensesByCategory);
     }
 
     private Set<UUID> validateCategoryIds(Wallet wallet, Set<UUID> categoryIds) {
@@ -91,13 +102,19 @@ public final class ReportService {
         }
         for (UUID categoryId : categoryIds) {
             wallet.findCategory(categoryId)
-                    .orElseThrow(() -> new IllegalArgumentException("Категория не найдена в текущем кошельке."));
+                    .orElseThrow(
+                            () ->
+                                    new IllegalArgumentException(
+                                            "Категория не найдена в текущем кошельке."));
         }
         return Set.copyOf(categoryIds);
     }
 
-    private List<Transaction> filterHistory(List<Transaction> history, Set<UUID> selectedIds,
-                                             LocalDate startDate, LocalDate endDate) {
+    private List<Transaction> filterHistory(
+            List<Transaction> history,
+            Set<UUID> selectedIds,
+            LocalDate startDate,
+            LocalDate endDate) {
         List<Transaction> result = new ArrayList<>();
         for (Transaction transaction : history) {
             if (!selectedIds.isEmpty() && !selectedIds.contains(transaction.getCategoryId())) {
@@ -126,8 +143,10 @@ public final class ReportService {
     }
 
     private Wallet getCurrentWallet() {
-        User user = authenticationService.getCurrentUser()
-                .orElseThrow(() -> new IllegalStateException("Сначала войдите в аккаунт."));
+        User user =
+                authenticationService
+                        .getCurrentUser()
+                        .orElseThrow(() -> new IllegalStateException("Сначала войдите в аккаунт."));
         return walletRepository.getOrCreate(user.getId());
     }
 }

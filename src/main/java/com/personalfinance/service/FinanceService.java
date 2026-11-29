@@ -6,7 +6,6 @@ import com.personalfinance.domain.model.TransactionType;
 import com.personalfinance.domain.model.User;
 import com.personalfinance.domain.model.Wallet;
 import com.personalfinance.repository.WalletRepository;
-
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -18,7 +17,10 @@ public final class FinanceService {
     private final WalletRepository walletRepository;
     private final Clock clock;
 
-    public FinanceService(AuthenticationService authenticationService, WalletRepository walletRepository, Clock clock) {
+    public FinanceService(
+            AuthenticationService authenticationService,
+            WalletRepository walletRepository,
+            Clock clock) {
         if (authenticationService == null) {
             throw new IllegalArgumentException("Сервис авторизации не задан.");
         }
@@ -49,19 +51,29 @@ public final class FinanceService {
         return getCurrentWallet().getBalance();
     }
 
-    private Transaction addTransaction(TransactionType type, UUID categoryId, BigDecimal amount, String description) {
+    private Transaction addTransaction(
+            TransactionType type, UUID categoryId, BigDecimal amount, String description) {
         Wallet wallet = getCurrentWallet();
-        Category category = wallet.findCategory(categoryId)
-                .orElseThrow(() -> new IllegalArgumentException("Категория не найдена."));
-        Transaction transaction = new Transaction(UUID.randomUUID(), type, amount,
-                category, LocalDateTime.now(clock), description);
+        Category category =
+                wallet.findCategory(categoryId)
+                        .orElseThrow(() -> new IllegalArgumentException("Категория не найдена."));
+        Transaction transaction =
+                new Transaction(
+                        UUID.randomUUID(),
+                        type,
+                        amount,
+                        category,
+                        LocalDateTime.now(clock),
+                        description);
         wallet.addTransaction(transaction);
         return transaction;
     }
 
     private Wallet getCurrentWallet() {
-        User user = authenticationService.getCurrentUser()
-                .orElseThrow(() -> new IllegalStateException("Сначала войдите в аккаунт."));
+        User user =
+                authenticationService
+                        .getCurrentUser()
+                        .orElseThrow(() -> new IllegalStateException("Сначала войдите в аккаунт."));
         return walletRepository.getOrCreate(user.getId());
     }
 }

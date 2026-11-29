@@ -3,9 +3,7 @@ package com.personalfinance.service;
 import java.math.BigDecimal;
 import java.util.List;
 
-/**
- * Снимок общих итогов и категорий. Последующие изменения кошелька не меняют этот отчёт.
- */
+/** Снимок общих итогов и категорий. Последующие изменения кошелька не меняют этот отчёт. */
 public final class FinancialReport {
     private final BigDecimal totalIncome;
     private final BigDecimal totalExpenses;
@@ -13,8 +11,12 @@ public final class FinancialReport {
     private final List<CategoryReport> incomeByCategory;
     private final List<CategoryReport> expensesByCategory;
 
-    FinancialReport(BigDecimal totalIncome, BigDecimal totalExpenses, BigDecimal balance,
-                    List<CategoryReport> incomeByCategory, List<CategoryReport> expensesByCategory) {
+    FinancialReport(
+            BigDecimal totalIncome,
+            BigDecimal totalExpenses,
+            BigDecimal balance,
+            List<CategoryReport> incomeByCategory,
+            List<CategoryReport> expensesByCategory) {
         this.totalIncome = totalIncome;
         this.totalExpenses = totalExpenses;
         this.balance = balance;
@@ -35,7 +37,8 @@ public final class FinancialReport {
     }
 
     public boolean hasTransactions() {
-        return totalIncome.compareTo(BigDecimal.ZERO) > 0 || totalExpenses.compareTo(BigDecimal.ZERO) > 0;
+        return totalIncome.compareTo(BigDecimal.ZERO) > 0
+                || totalExpenses.compareTo(BigDecimal.ZERO) > 0;
     }
 
     public List<CategoryReport> getIncomeByCategory() {

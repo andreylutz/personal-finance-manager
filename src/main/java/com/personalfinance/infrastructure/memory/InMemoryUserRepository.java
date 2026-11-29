@@ -2,7 +2,6 @@ package com.personalfinance.infrastructure.memory;
 
 import com.personalfinance.domain.model.User;
 import com.personalfinance.repository.UserRepository;
-
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -20,7 +19,8 @@ public final class InMemoryUserRepository implements UserRepository {
         }
         for (User existingUser : usersByLogin.values()) {
             if (existingUser.getId().equals(user.getId())) {
-                throw new IllegalArgumentException("Пользователь с таким идентификатором уже существует.");
+                throw new IllegalArgumentException(
+                        "Пользователь с таким идентификатором уже существует.");
             }
         }
         usersByLogin.put(user.getLogin(), user);

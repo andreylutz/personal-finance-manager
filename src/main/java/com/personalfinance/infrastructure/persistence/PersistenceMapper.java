@@ -14,7 +14,6 @@ import com.personalfinance.infrastructure.persistence.dto.TransactionData;
 import com.personalfinance.infrastructure.persistence.dto.UserData;
 import com.personalfinance.infrastructure.persistence.dto.UsersData;
 import com.personalfinance.infrastructure.persistence.dto.WalletData;
-
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -52,12 +51,19 @@ final class PersistenceMapper {
         Set<String> logins = new HashSet<>();
         for (UserData entry : requireValue(data.getUsers(), "Список пользователей не задан.")) {
             requireValue(entry, "Запись пользователя не задана.");
-            byte[] salt = Base64.getDecoder().decode(requireValue(entry.getSalt(), "Соль не задана."));
-            byte[] hash = Base64.getDecoder().decode(requireValue(entry.getHash(), "Хеш не задан."));
+            byte[] salt =
+                    Base64.getDecoder().decode(requireValue(entry.getSalt(), "Соль не задана."));
+            byte[] hash =
+                    Base64.getDecoder().decode(requireValue(entry.getHash(), "Хеш не задан."));
             int iterations = requireValue(entry.getIterations(), "Количество итераций не задано.");
-            User user = new User(entry.getId(), entry.getLogin(), new PasswordHash(salt, hash, iterations));
+            User user =
+                    new User(
+                            entry.getId(),
+                            entry.getLogin(),
+                            new PasswordHash(salt, hash, iterations));
             if (!identifiers.add(user.getId()) || !logins.add(user.getLogin())) {
-                throw new IllegalArgumentException("В файле есть повторяющиеся UUID или логины пользователей.");
+                throw new IllegalArgumentException(
+                        "В файле есть повторяющиеся UUID или логины пользователей.");
             }
             users.add(user);
         }
@@ -83,6 +89,7 @@ final class PersistenceMapper {
             entry.setCategoryId(transaction.getCategoryId());
             entry.setOccurredAt(transaction.getOccurredAt().toString());
             entry.setDescription(transaction.getDescription());
+            entry.setTransferId(transaction.getTransferId().orElse(null));
             transactions.add(entry);
         }
         List<BudgetData> budgets = new ArrayList<>();
@@ -109,18 +116,36 @@ final class PersistenceMapper {
             throw new IllegalArgumentException("Кошелёк принадлежит другому пользователю.");
         }
         Wallet wallet = new Wallet();
-        for (CategoryData entry : requireValue(data.getCategories(), "Список категорий не задан.")) {
+        for (CategoryData entry :
+                requireValue(data.getCategories(), "Список категорий не задан.")) {
             requireValue(entry, "Запись категории не задана.");
-            CategoryType type = CategoryType.valueOf(requireValue(entry.getType(), "Тип категории не задан."));
+            CategoryType type =
+                    CategoryType.valueOf(requireValue(entry.getType(), "Тип категории не задан."));
             wallet.addCategory(new Category(entry.getId(), entry.getName(), type));
         }
-        for (TransactionData entry : requireValue(data.getTransactions(), "История операций не задана.")) {
+        Set<UUID> transferIds = new HashSet<>();
+        for (TransactionData entry :
+                requireValue(data.getTransactions(), "История операций не задана.")) {
             requireValue(entry, "Запись операции не задана.");
             Category category = requireCategory(wallet, entry.getCategoryId());
-            TransactionType type = TransactionType.valueOf(requireValue(entry.getType(), "Тип операции не задан."));
-            LocalDateTime occurredAt = LocalDateTime.parse(requireValue(entry.getOccurredAt(), "Дата операции не задана."));
-            wallet.addTransaction(new Transaction(entry.getId(), type, entry.getAmount(),
-                    category, occurredAt, entry.getDescription()));
+            TransactionType type =
+                    TransactionType.valueOf(
+                            requireValue(entry.getType(), "Тип операции не задан."));
+            LocalDateTime occurredAt =
+                    LocalDateTime.parse(
+                            requireValue(entry.getOccurredAt(), "Дата операции не задана."));
+            if (entry.getTransferId() != null && !transferIds.add(entry.getTransferId())) {
+                throw new IllegalArgumentException("Повторяющийся идентификатор перевода.");
+            }
+            wallet.addTransaction(
+                    new Transaction(
+                            entry.getId(),
+                            type,
+                            entry.getAmount(),
+                            category,
+                            occurredAt,
+                            entry.getDescription(),
+                            entry.getTransferId()));
         }
         Set<UUID> budgetCategories = new HashSet<>();
         for (BudgetData entry : requireValue(data.getBudgets(), "Список бюджетов не задан.")) {
@@ -136,7 +161,10 @@ final class PersistenceMapper {
 
     private Category requireCategory(Wallet wallet, UUID categoryId) {
         return wallet.findCategory(categoryId)
-                .orElseThrow(() -> new IllegalArgumentException("Категория из сохранённых данных не найдена."));
+                .orElseThrow(
+                        () ->
+                                new IllegalArgumentException(
+                                        "Категория из сохранённых данных не найдена."));
     }
 
     private void requireVersion(Integer version) {

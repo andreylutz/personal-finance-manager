@@ -5,7 +5,6 @@ import com.personalfinance.domain.model.CategoryType;
 import com.personalfinance.domain.model.User;
 import com.personalfinance.domain.model.Wallet;
 import com.personalfinance.repository.WalletRepository;
-
 import java.util.List;
 import java.util.UUID;
 
@@ -13,7 +12,8 @@ public final class CategoryService {
     private final AuthenticationService authenticationService;
     private final WalletRepository walletRepository;
 
-    public CategoryService(AuthenticationService authenticationService, WalletRepository walletRepository) {
+    public CategoryService(
+            AuthenticationService authenticationService, WalletRepository walletRepository) {
         if (authenticationService == null) {
             throw new IllegalArgumentException("Сервис авторизации не задан.");
         }
@@ -40,8 +40,10 @@ public final class CategoryService {
     }
 
     private Wallet getCurrentWallet() {
-        User user = authenticationService.getCurrentUser()
-                .orElseThrow(() -> new IllegalStateException("Сначала войдите в аккаунт."));
+        User user =
+                authenticationService
+                        .getCurrentUser()
+                        .orElseThrow(() -> new IllegalStateException("Сначала войдите в аккаунт."));
         return walletRepository.getOrCreate(user.getId());
     }
 }
