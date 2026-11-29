@@ -10,6 +10,7 @@ import com.personalfinance.repository.WalletRepository;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 public final class FinanceService {
@@ -38,6 +39,14 @@ public final class FinanceService {
 
     public Transaction addExpense(UUID categoryId, BigDecimal amount, String description) {
         return addTransaction(TransactionType.EXPENSE, categoryId, amount, description);
+    }
+
+    public List<Transaction> getHistory() {
+        return getCurrentWallet().getHistory();
+    }
+
+    public BigDecimal getBalance() {
+        return getCurrentWallet().getBalance();
     }
 
     private Transaction addTransaction(TransactionType type, UUID categoryId, BigDecimal amount, String description) {

@@ -2,28 +2,43 @@ package com.personalfinance.cli;
 
 import com.personalfinance.domain.model.Category;
 import com.personalfinance.domain.model.CategoryType;
+import com.personalfinance.domain.model.Transaction;
+import com.personalfinance.domain.model.TransactionType;
 import com.personalfinance.domain.model.User;
 import com.personalfinance.service.AuthenticationService;
 import com.personalfinance.service.CategoryService;
+import com.personalfinance.service.FinanceService;
+import com.personalfinance.util.MoneyUtils;
 
 import java.io.PrintStream;
+import java.math.BigDecimal;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Scanner;
+import java.util.UUID;
 
 public class ConsoleApplication {
+    private static final DateTimeFormatter HISTORY_DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.uuuu HH:mm:ss");
+
     private final Scanner scanner;
     private final PrintStream output;
     private final AuthenticationService authenticationService;
     private final CategoryService categoryService;
+    private final FinanceService financeService;
 
     public ConsoleApplication(Scanner scanner, PrintStream output,
-                              AuthenticationService authenticationService, CategoryService categoryService) {
+                              AuthenticationService authenticationService, CategoryService categoryService,
+                              FinanceService financeService) {
         this.scanner = scanner;
         this.output = output;
         this.authenticationService = authenticationService;
         this.categoryService = categoryService;
+        this.financeService = financeService;
     }
 
     public void run() {
@@ -60,6 +75,13 @@ public class ConsoleApplication {
                             return;
                         }
                     }
+                    case "income add", "expense add" -> {
+                        if (!addFinancialOperation(command)) {
+                            return;
+                        }
+                    }
+                    case "history" -> showHistory();
+                    case "balance" -> output.println("Баланс: " + MoneyUtils.format(financeService.getBalance()));
                     case "logout" -> {
                         authenticationService.logout();
                         output.println("Вы вышли из аккаунта.");
@@ -188,6 +210,74 @@ public class ConsoleApplication {
         return categories.get(number - 1);
     }
 
+    private boolean addFinancialOperation(String command) {
+        TransactionType type = command.equals("income add") ? TransactionType.INCOME : TransactionType.EXPENSE;
+        List<Category> categories = getCategoriesForType(type.getCategoryType());
+        if (categories.isEmpty()) {
+            String group = type == TransactionType.INCOME ? "доходов" : "расходов";
+            output.println("Категории " + group + " пока не созданы. Используйте category add.");
+            return true;
+        }
+        showCategories(categories);
+
+        String numberInput = readLine("Номер категории: ");
+        if (numberInput == null) {
+            return false;
+        }
+        Category category = selectCategory(categories, numberInput);
+        String amountInput = readLine("Сумма: ");
+        if (amountInput == null) {
+            return false;
+        }
+        BigDecimal amount = MoneyUtils.parsePositive(amountInput);
+        String description = readLine("Описание (можно оставить пустым): ");
+        if (description == null) {
+            return false;
+        }
+
+        Transaction transaction = type == TransactionType.INCOME
+                ? financeService.addIncome(category.getId(), amount, description)
+                : financeService.addExpense(category.getId(), amount, description);
+        output.println(formatCategoryType(type.getCategoryType()) + " добавлен: "
+                + MoneyUtils.format(transaction.getAmount()) + " — " + category.getName() + ".");
+        return true;
+    }
+
+    private List<Category> getCategoriesForType(CategoryType type) {
+        List<Category> result = new ArrayList<>();
+        for (Category category : categoryService.getCategories()) {
+            if (category.getType() == type) {
+                result.add(category);
+            }
+        }
+        return result;
+    }
+
+    private void showHistory() {
+        List<Transaction> history = financeService.getHistory();
+        if (history.isEmpty()) {
+            output.println("Операций пока нет.");
+            return;
+        }
+        Map<UUID, String> categoryNames = new HashMap<>();
+        for (Category category : categoryService.getCategories()) {
+            categoryNames.put(category.getId(), category.getName());
+        }
+
+        output.println("История операций:");
+        for (int index = 0; index < history.size(); index++) {
+            Transaction transaction = history.get(index);
+            String categoryName = categoryNames.getOrDefault(transaction.getCategoryId(), "Категория не найдена");
+            String line = (index + 1) + ". " + transaction.getOccurredAt().format(HISTORY_DATE_FORMAT)
+                    + " | " + formatCategoryType(transaction.getType().getCategoryType())
+                    + " | " + MoneyUtils.format(transaction.getAmount()) + " | " + categoryName;
+            if (!transaction.getDescription().isEmpty()) {
+                line += " | " + transaction.getDescription();
+            }
+            output.println(line);
+        }
+    }
+
     private CategoryType parseCategoryType(String input) {
         return switch (input.trim().toLowerCase(Locale.ROOT)) {
             case "income" -> CategoryType.INCOME;
@@ -197,11 +287,14 @@ public class ConsoleApplication {
     }
 
     private String formatCategory(Category category) {
-        String type = switch (category.getType()) {
+        return formatCategoryType(category.getType()) + " — " + category.getName();
+    }
+
+    private String formatCategoryType(CategoryType type) {
+        return switch (type) {
             case INCOME -> "Доход";
             case EXPENSE -> "Расход";
         };
-        return type + " — " + category.getName();
     }
 
     private String readLine(String prompt) {
@@ -224,6 +317,10 @@ public class ConsoleApplication {
         output.println("  category add — создать категорию");
         output.println("  category list — показать категории");
         output.println("  category rename — переименовать категорию");
+        output.println("  income add — добавить доход");
+        output.println("  expense add — добавить расход");
+        output.println("  history — показать историю операций");
+        output.println("  balance — показать баланс");
         output.println("  exit — завершить приложение");
     }
 }

@@ -8,7 +8,9 @@ import com.personalfinance.repository.WalletRepository;
 import com.personalfinance.security.PasswordHasher;
 import com.personalfinance.service.AuthenticationService;
 import com.personalfinance.service.CategoryService;
+import com.personalfinance.service.FinanceService;
 
+import java.time.Clock;
 import java.util.Scanner;
 
 public class Main {
@@ -18,10 +20,12 @@ public class Main {
         AuthenticationService authenticationService = new AuthenticationService(userRepository, passwordHasher);
         WalletRepository walletRepository = new InMemoryWalletRepository();
         CategoryService categoryService = new CategoryService(authenticationService, walletRepository);
+        FinanceService financeService = new FinanceService(
+                authenticationService, walletRepository, Clock.systemDefaultZone());
 
         try (Scanner scanner = new Scanner(System.in)) {
             ConsoleApplication application = new ConsoleApplication(
-                    scanner, System.out, authenticationService, categoryService);
+                    scanner, System.out, authenticationService, categoryService, financeService);
             application.run();
         }
     }
