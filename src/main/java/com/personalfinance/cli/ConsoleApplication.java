@@ -8,8 +8,11 @@ import com.personalfinance.domain.model.TransactionType;
 import com.personalfinance.domain.model.User;
 import com.personalfinance.service.AuthenticationService;
 import com.personalfinance.service.BudgetService;
+import com.personalfinance.service.CategoryReport;
 import com.personalfinance.service.CategoryService;
 import com.personalfinance.service.FinanceService;
+import com.personalfinance.service.FinancialReport;
+import com.personalfinance.service.ReportService;
 import com.personalfinance.util.MoneyUtils;
 
 import java.io.PrintStream;
@@ -34,16 +37,19 @@ public class ConsoleApplication {
     private final CategoryService categoryService;
     private final FinanceService financeService;
     private final BudgetService budgetService;
+    private final ReportService reportService;
 
     public ConsoleApplication(Scanner scanner, PrintStream output,
                               AuthenticationService authenticationService, CategoryService categoryService,
-                              FinanceService financeService, BudgetService budgetService) {
+                              FinanceService financeService, BudgetService budgetService,
+                              ReportService reportService) {
         this.scanner = scanner;
         this.output = output;
         this.authenticationService = authenticationService;
         this.categoryService = categoryService;
         this.financeService = financeService;
         this.budgetService = budgetService;
+        this.reportService = reportService;
     }
 
     public void run() {
@@ -93,6 +99,8 @@ public class ConsoleApplication {
                         }
                     }
                     case "budget list" -> showBudgets();
+                    case "report" -> showReport(false);
+                    case "report categories" -> showReport(true);
                     case "logout" -> {
                         authenticationService.logout();
                         output.println("Вы вышли из аккаунта.");
@@ -312,6 +320,40 @@ public class ConsoleApplication {
         }
     }
 
+    private void showReport(boolean includeCategories) {
+        FinancialReport report = reportService.generateReport();
+        output.println("Финансовый отчёт:");
+        output.println("Общие доходы: " + MoneyUtils.format(report.getTotalIncome()));
+        output.println("Общие расходы: " + MoneyUtils.format(report.getTotalExpenses()));
+        output.println("Баланс: " + MoneyUtils.format(report.getBalance()));
+        if (includeCategories) {
+            showCategoryReports("Доходы по категориям:", report.getIncomeByCategory());
+            showCategoryReports("Расходы по категориям:", report.getExpensesByCategory());
+        }
+    }
+
+    private void showCategoryReports(String title, List<CategoryReport> categories) {
+        output.println(title);
+        if (categories.isEmpty()) {
+            output.println("Категории пока не созданы.");
+            return;
+        }
+        for (CategoryReport categoryReport : categories) {
+            Category category = categoryReport.getCategory();
+            String line = category.getName() + " | " + formatCategoryType(category.getType())
+                    + ": " + MoneyUtils.format(categoryReport.getTotalAmount());
+            if (category.getType() == CategoryType.EXPENSE) {
+                if (categoryReport.getBudgetLimit().isPresent()) {
+                    line += " | Лимит: " + MoneyUtils.format(categoryReport.getBudgetLimit().orElseThrow())
+                            + " | Остаток: " + MoneyUtils.format(categoryReport.getRemainingBudget().orElseThrow());
+                } else {
+                    line += " | Бюджет: не установлен";
+                }
+            }
+            output.println(line);
+        }
+    }
+
     private void showHistory() {
         List<Transaction> history = financeService.getHistory();
         if (history.isEmpty()) {
@@ -382,6 +424,8 @@ public class ConsoleApplication {
         output.println("  balance — показать баланс");
         output.println("  budget set — установить или изменить бюджет категории расходов");
         output.println("  budget list — показать бюджеты, расходы и остатки");
+        output.println("  report — показать общие доходы, расходы и баланс");
+        output.println("  report categories — показать отчёт с категориями и бюджетами");
         output.println("  exit — завершить приложение");
     }
 }

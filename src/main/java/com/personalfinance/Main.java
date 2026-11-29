@@ -10,6 +10,7 @@ import com.personalfinance.service.AuthenticationService;
 import com.personalfinance.service.BudgetService;
 import com.personalfinance.service.CategoryService;
 import com.personalfinance.service.FinanceService;
+import com.personalfinance.service.ReportService;
 
 import java.time.Clock;
 import java.util.Scanner;
@@ -24,10 +25,12 @@ public class Main {
         FinanceService financeService = new FinanceService(
                 authenticationService, walletRepository, Clock.systemDefaultZone());
         BudgetService budgetService = new BudgetService(authenticationService, walletRepository);
+        ReportService reportService = new ReportService(authenticationService, walletRepository);
 
         try (Scanner scanner = new Scanner(System.in)) {
             ConsoleApplication application = new ConsoleApplication(
-                    scanner, System.out, authenticationService, categoryService, financeService, budgetService);
+                    scanner, System.out, authenticationService, categoryService, financeService,
+                    budgetService, reportService);
             application.run();
         }
     }
