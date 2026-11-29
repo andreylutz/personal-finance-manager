@@ -6,8 +6,8 @@ import com.personalfinance.domain.model.CategoryType;
 import com.personalfinance.domain.model.Transaction;
 import com.personalfinance.domain.model.TransactionType;
 import com.personalfinance.domain.model.User;
+import com.personalfinance.infrastructure.persistence.PersistenceException;
 import com.personalfinance.service.AlertService;
-import com.personalfinance.service.AuthenticationService;
 import com.personalfinance.service.BudgetService;
 import com.personalfinance.service.CategoryReport;
 import com.personalfinance.service.CategoryService;
@@ -15,6 +15,7 @@ import com.personalfinance.service.FinanceService;
 import com.personalfinance.service.FinancialAlert;
 import com.personalfinance.service.FinancialReport;
 import com.personalfinance.service.ReportService;
+import com.personalfinance.service.SessionService;
 import com.personalfinance.util.MoneyUtils;
 
 import java.io.PrintStream;
@@ -39,7 +40,7 @@ public class ConsoleApplication {
 
     private final Scanner scanner;
     private final PrintStream output;
-    private final AuthenticationService authenticationService;
+    private final SessionService sessionService;
     private final CategoryService categoryService;
     private final FinanceService financeService;
     private final BudgetService budgetService;
@@ -47,12 +48,12 @@ public class ConsoleApplication {
     private final AlertService alertService;
 
     public ConsoleApplication(Scanner scanner, PrintStream output,
-                              AuthenticationService authenticationService, CategoryService categoryService,
+                              SessionService sessionService, CategoryService categoryService,
                               FinanceService financeService, BudgetService budgetService,
                               ReportService reportService, AlertService alertService) {
         this.scanner = scanner;
         this.output = output;
-        this.authenticationService = authenticationService;
+        this.sessionService = sessionService;
         this.categoryService = categoryService;
         this.financeService = financeService;
         this.budgetService = budgetService;
@@ -67,8 +68,8 @@ public class ConsoleApplication {
         try {
             runCommandLoop();
         } finally {
-            if (authenticationService.getCurrentUser().isPresent()) {
-                authenticationService.logout();
+            if (sessionService.getCurrentUser().isPresent()) {
+                sessionService.logout();
             }
         }
     }
@@ -115,14 +116,22 @@ public class ConsoleApplication {
                         }
                     }
                     case "logout" -> {
-                        authenticationService.logout();
+                        sessionService.logout();
                         output.println("Вы вышли из аккаунта.");
                     }
                     case "exit" -> {
+                        if (sessionService.getCurrentUser().isPresent()) {
+                            sessionService.logout();
+                        }
                         output.println("До свидания!");
                         return;
                     }
                     default -> output.println("Неизвестная команда. Введите help для списка команд.");
+                }
+            } catch (PersistenceException exception) {
+                output.println("Ошибка хранения: " + exception.getMessage());
+                if (sessionService.getCurrentUser().isPresent()) {
+                    output.println("Сессия остаётся открытой. Исправьте причину ошибки и повторите logout или exit.");
                 }
             } catch (IllegalArgumentException | IllegalStateException exception) {
                 output.println("Ошибка: " + exception.getMessage());
@@ -134,7 +143,7 @@ public class ConsoleApplication {
      * Возвращает false при завершении ввода, чтобы остановить цикл команд.
      */
     private boolean handleAuthentication(String command) {
-        if (authenticationService.getCurrentUser().isPresent()) {
+        if (sessionService.getCurrentUser().isPresent()) {
             output.println("Вы уже вошли в аккаунт. Для смены пользователя выполните logout.");
             return true;
         }
@@ -151,10 +160,10 @@ public class ConsoleApplication {
         char[] password = passwordInput.toCharArray();
         try {
             if (command.equals("register")) {
-                User user = authenticationService.register(login, password);
+                User user = sessionService.register(login, password);
                 output.println("Пользователь " + user.getLogin() + " зарегистрирован. Войдите командой login.");
             } else {
-                User user = authenticationService.login(login, password);
+                User user = sessionService.login(login, password);
                 output.println("Вход выполнен: " + user.getLogin() + ".");
                 showNewAlerts();
             }
