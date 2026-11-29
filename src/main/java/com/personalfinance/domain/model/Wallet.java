@@ -36,17 +36,19 @@ public final class Wallet {
         return List.copyOf(categories.values());
     }
 
+    public Optional<Category> findCategory(UUID categoryId) {
+        if (categoryId == null) {
+            throw new IllegalArgumentException("Идентификатор категории не задан.");
+        }
+        return Optional.ofNullable(categories.get(categoryId));
+    }
+
     /**
      * Заменяет представление категории, сохраняя UUID, тип и порядок в списке.
      */
     public Category renameCategory(UUID categoryId, String newName) {
-        if (categoryId == null) {
-            throw new IllegalArgumentException("Идентификатор категории не задан.");
-        }
-        Category existingCategory = categories.get(categoryId);
-        if (existingCategory == null) {
-            throw new IllegalArgumentException("Категория не найдена.");
-        }
+        Category existingCategory = findCategory(categoryId)
+                .orElseThrow(() -> new IllegalArgumentException("Категория не найдена."));
 
         Category renamedCategory = new Category(categoryId, newName, existingCategory.getType());
         CategoryNameValidator.requireUnique(renamedCategory, categories.values());
