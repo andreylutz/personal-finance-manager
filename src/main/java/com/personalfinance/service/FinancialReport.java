@@ -34,6 +34,10 @@ public final class FinancialReport {
         return balance;
     }
 
+    public boolean hasTransactions() {
+        return totalIncome.compareTo(BigDecimal.ZERO) > 0 || totalExpenses.compareTo(BigDecimal.ZERO) > 0;
+    }
+
     public List<CategoryReport> getIncomeByCategory() {
         return incomeByCategory;
     }

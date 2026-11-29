@@ -17,15 +17,19 @@ import com.personalfinance.util.MoneyUtils;
 
 import java.io.PrintStream;
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Scanner;
+import java.util.Set;
 import java.util.UUID;
 
 public class ConsoleApplication {
@@ -101,6 +105,11 @@ public class ConsoleApplication {
                     case "budget list" -> showBudgets();
                     case "report" -> showReport(false);
                     case "report categories" -> showReport(true);
+                    case "report filter" -> {
+                        if (!showFilteredReport()) {
+                            return;
+                        }
+                    }
                     case "logout" -> {
                         authenticationService.logout();
                         output.println("Вы вышли из аккаунта.");
@@ -322,14 +331,78 @@ public class ConsoleApplication {
 
     private void showReport(boolean includeCategories) {
         FinancialReport report = reportService.generateReport();
-        output.println("Финансовый отчёт:");
-        output.println("Общие доходы: " + MoneyUtils.format(report.getTotalIncome()));
-        output.println("Общие расходы: " + MoneyUtils.format(report.getTotalExpenses()));
-        output.println("Баланс: " + MoneyUtils.format(report.getBalance()));
+        showReportTotals(report, false);
         if (includeCategories) {
-            showCategoryReports("Доходы по категориям:", report.getIncomeByCategory());
-            showCategoryReports("Расходы по категориям:", report.getExpensesByCategory());
+            showCategoryReports(report);
         }
+    }
+
+    private boolean showFilteredReport() {
+        List<Category> categories = categoryService.getCategories();
+        if (categories.isEmpty()) {
+            output.println("Категории пока не созданы. Используйте category add.");
+            return true;
+        }
+        showCategories(categories);
+        String categoryInput = readLine("Номера категорий через запятую (Enter — все): ");
+        if (categoryInput == null) {
+            return false;
+        }
+        Set<UUID> categoryIds = parseCategoryIds(categories, categoryInput);
+        String startInput = readLine("Дата начала (ГГГГ-ММ-ДД, Enter — без ограничения): ");
+        if (startInput == null) {
+            return false;
+        }
+        LocalDate startDate = parseOptionalDate(startInput);
+        String endInput = readLine("Дата окончания (ГГГГ-ММ-ДД, Enter — без ограничения): ");
+        if (endInput == null) {
+            return false;
+        }
+        LocalDate endDate = parseOptionalDate(endInput);
+        FinancialReport report = reportService.generateReport(categoryIds, startDate, endDate);
+        output.println("Период: " + (startDate == null ? "без ограничения" : startDate)
+                + " — " + (endDate == null ? "без ограничения" : endDate));
+        output.println("Итоги относятся к выбранным категориям и датам.");
+        output.println("Бюджеты рассчитаны по всей истории кошелька.");
+        showReportTotals(report, true);
+        showCategoryReports(report);
+        return true;
+    }
+
+    private Set<UUID> parseCategoryIds(List<Category> categories, String input) {
+        Set<UUID> categoryIds = new LinkedHashSet<>();
+        if (!input.isBlank()) {
+            for (String number : input.split(",", -1)) {
+                categoryIds.add(selectCategory(categories, number).getId());
+            }
+        }
+        return categoryIds;
+    }
+
+    private LocalDate parseOptionalDate(String input) {
+        if (input.isBlank()) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(input.strip());
+        } catch (DateTimeParseException exception) {
+            throw new IllegalArgumentException("Введите дату в формате ГГГГ-ММ-ДД, например 2026-11-29.", exception);
+        }
+    }
+
+    private void showReportTotals(FinancialReport report, boolean filtered) {
+        output.println(filtered ? "Отчёт по выборке:" : "Финансовый отчёт:");
+        output.println((filtered ? "Доходы выборки: " : "Общие доходы: ") + MoneyUtils.format(report.getTotalIncome()));
+        output.println((filtered ? "Расходы выборки: " : "Общие расходы: ") + MoneyUtils.format(report.getTotalExpenses()));
+        output.println((filtered ? "Баланс выборки: " : "Баланс: ") + MoneyUtils.format(report.getBalance()));
+        if (!report.hasTransactions()) {
+            output.println("Операций по условиям отчёта нет.");
+        }
+    }
+
+    private void showCategoryReports(FinancialReport report) {
+        showCategoryReports("Доходы по категориям:", report.getIncomeByCategory());
+        showCategoryReports("Расходы по категориям:", report.getExpensesByCategory());
     }
 
     private void showCategoryReports(String title, List<CategoryReport> categories) {
@@ -426,6 +499,7 @@ public class ConsoleApplication {
         output.println("  budget list — показать бюджеты, расходы и остатки");
         output.println("  report — показать общие доходы, расходы и баланс");
         output.println("  report categories — показать отчёт с категориями и бюджетами");
+        output.println("  report filter — выбрать категории и период отчёта");
         output.println("  exit — завершить приложение");
     }
 }
