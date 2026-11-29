@@ -1,8 +1,11 @@
 package com.personalfinance.domain.model;
 
+import com.personalfinance.domain.validation.CategoryNameValidator;
+
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -13,6 +16,43 @@ public final class Wallet {
 
     private final List<Transaction> transactions = new ArrayList<>();
     private final Map<UUID, Budget> budgets = new HashMap<>();
+    private final Map<UUID, Category> categories = new LinkedHashMap<>();
+
+    public void addCategory(Category category) {
+        if (category == null) {
+            throw new IllegalArgumentException("Категория не задана.");
+        }
+        if (categories.containsKey(category.getId())) {
+            throw new IllegalArgumentException("Категория с таким идентификатором уже существует.");
+        }
+        CategoryNameValidator.requireUnique(category, categories.values());
+        categories.put(category.getId(), category);
+    }
+
+    /**
+     * Возвращает неизменяемый снимок категорий в порядке добавления.
+     */
+    public List<Category> getCategories() {
+        return List.copyOf(categories.values());
+    }
+
+    /**
+     * Заменяет представление категории, сохраняя UUID, тип и порядок в списке.
+     */
+    public Category renameCategory(UUID categoryId, String newName) {
+        if (categoryId == null) {
+            throw new IllegalArgumentException("Идентификатор категории не задан.");
+        }
+        Category existingCategory = categories.get(categoryId);
+        if (existingCategory == null) {
+            throw new IllegalArgumentException("Категория не найдена.");
+        }
+
+        Category renamedCategory = new Category(categoryId, newName, existingCategory.getType());
+        CategoryNameValidator.requireUnique(renamedCategory, categories.values());
+        categories.put(categoryId, renamedCategory);
+        return renamedCategory;
+    }
 
     public void addTransaction(Transaction transaction) {
         if (transaction == null) {
