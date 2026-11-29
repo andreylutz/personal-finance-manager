@@ -155,7 +155,8 @@ public class ConsoleApplication {
                 }
             } catch (PersistenceException exception) {
                 output.println("Ошибка хранения: " + exception.getMessage());
-                if (sessionService.getCurrentUser().isPresent()) {
+                if (sessionService.getCurrentUser().isPresent()
+                        && (command.equals("logout") || command.equals("exit"))) {
                     output.println(
                             "Сессия остаётся открытой. Исправьте причину ошибки и повторите logout или exit.");
                 }
