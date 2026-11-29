@@ -29,6 +29,14 @@ public final class MoneyUtils {
         return normalizedAmount;
     }
 
+    public static BigDecimal requireNonNegative(BigDecimal amount) {
+        BigDecimal normalizedAmount = normalize(amount);
+        if (normalizedAmount.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("Сумма не должна быть отрицательной.");
+        }
+        return normalizedAmount;
+    }
+
     public static String format(BigDecimal amount) {
         return normalize(amount).toPlainString();
     }

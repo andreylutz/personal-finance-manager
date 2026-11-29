@@ -2,12 +2,17 @@ package com.personalfinance.domain.model;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 
 public final class Wallet {
     private static final BigDecimal ZERO_AMOUNT = new BigDecimal("0.00");
 
     private final List<Transaction> transactions = new ArrayList<>();
+    private final Map<UUID, Budget> budgets = new HashMap<>();
 
     public void addTransaction(Transaction transaction) {
         if (transaction == null) {
@@ -28,6 +33,23 @@ public final class Wallet {
      */
     public List<Transaction> getHistory() {
         return List.copyOf(transactions);
+    }
+
+    public void setBudget(Budget budget) {
+        if (budget == null) {
+            throw new IllegalArgumentException("Бюджет не задан.");
+        }
+        budgets.put(budget.getCategoryId(), budget);
+    }
+
+    /**
+     * Пустой Optional означает отсутствие бюджета; установленный нулевой лимит возвращается как бюджет.
+     */
+    public Optional<Budget> getBudget(UUID categoryId) {
+        if (categoryId == null) {
+            throw new IllegalArgumentException("Идентификатор категории не задан.");
+        }
+        return Optional.ofNullable(budgets.get(categoryId));
     }
 
     public BigDecimal getTotalIncome() {
