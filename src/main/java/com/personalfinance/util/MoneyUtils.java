@@ -42,7 +42,7 @@ public final class MoneyUtils {
             return amount.setScale(SCALE, RoundingMode.UNNECESSARY);
         } catch (ArithmeticException exception) {
             throw new IllegalArgumentException(
-                    "Сумма должна быть представима с двумя знаками после точки без округления.", exception);
+                    "Сумма должна быть представлена с двумя знаками после точки без округления.", exception);
         }
     }
 }
