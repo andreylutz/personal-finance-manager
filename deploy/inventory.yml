@@ -1,0 +1,17 @@
+---
+all:
+  children:
+    finance:
+      hosts:
+        finance-server:
+          ansible_host: "{{ lookup('ansible.builtin.env', 'DEPLOY_HOST') }}"
+          ansible_user: "{{ lookup('ansible.builtin.env', 'DEPLOY_USER') }}"
+          ansible_port: "{{ lookup('ansible.builtin.env', 'DEPLOY_PORT') | default('22', true) | int }}"
+          ansible_python_interpreter: /usr/bin/python3
+          ansible_ssh_private_key_file: "{{ lookup('ansible.builtin.env', 'DEPLOY_KEY_FILE') }}"
+          ansible_ssh_common_args: >-
+            -o BatchMode=yes
+            -o IdentitiesOnly=yes
+            -o StrictHostKeyChecking=yes
+            -o GlobalKnownHostsFile=/dev/null
+            -o UserKnownHostsFile={{ lookup('ansible.builtin.env', 'DEPLOY_KNOWN_HOSTS_FILE') | quote }}

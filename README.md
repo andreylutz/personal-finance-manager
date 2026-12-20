@@ -35,7 +35,7 @@ mvn -version
 | Jackson | Преобразование отдельных DTO в JSON и обратно |
 | Maven Shade Plugin | Исполняемый JAR с зависимостями |
 | Spotless + Google Java Format | Единый стиль Java-кода и проверка форматирования |
-| GitHub Actions | Запуск `clean verify` на Java 17 при push и pull request |
+| GitHub Actions | Проверки, сборка образа, публикация в GHCR и деплой через Ansible |
 
 Jackson используется для чтения и записи JSON. Формат файлов описывают отдельные
 DTO и `PersistenceMapper`, поэтому доменные модели не зависят от библиотеки.
@@ -243,7 +243,8 @@ src/main/java/com/personalfinance/
 ├── security/                    # PBKDF2 и проверка паролей
 └── util/                        # единые правила денежных сумм
 src/test/java/com/personalfinance/ # unit- и интеграционные тесты
-.github/workflows/build.yml       # автоматическая проверка
+.github/workflows/build.yml       # CI/CD
+deploy/                          # Ansible playbook и inventory
 ```
 
 ### ООП и SOLID
@@ -285,8 +286,88 @@ mvn spotless:apply
 `spotless:apply` исправляет стиль; после него выполните `verify`.
 Отчёты Maven находятся в `target/surefire-reports/`.
 
-GitHub Actions выполняет `mvn clean verify` на Ubuntu с Java 17
-при `push` и `pull_request`.
+## Docker
+
+```shell
+docker build -t personal-finance-manager:local .
+docker run --rm -it --log-driver none \
+  --mount type=volume,source=personal-finance-manager-local,target=/app/work \
+  personal-finance-manager:local
+```
+
+Финальный образ содержит Java 17 JRE и исполняемый JAR. Команда запуска
+`java -jar /app/app.jar` открывает консоль через stdin/stdout, сетевые порты
+приложению не нужны. Именованный том хранит `data/` и `exports/` между
+запусками. Драйвер `none` отключает запись вывода консоли в журнал Docker.
+
+Сквозной тест использует Docker и Python 3.
+
+```shell
+python3 scripts/e2e.py personal-finance-manager:local
+```
+
+Сценарий регистрирует пользователя, записывает доход и расход, задаёт бюджет,
+проверяет суммы отчёта и экспорт. Затем новый контейнер на том же временном
+томе проверяет сохранённые операции и остаток бюджета.
+
+## CI/CD
+
+Workflow `Personal Finance Manager CI/CD` запускается на `push` и
+`pull_request`. После проверки истории Git параллельно выполняются SAST,
+SCA и Maven-сборка с тестами. Сбой любой проверки блокирует сборку образа
+и следующие этапы. E2E запускается на собранном образе.
+
+| Этап | Результат в GitHub Actions |
+| --- | --- |
+| Gitleaks проверяет историю репозитория | `gitleaks-report` |
+| Semgrep проверяет Java-код | `semgrep-report` |
+| OSV-Scanner сверяет прямые, транзитивные и тестовые зависимости из Maven CycloneDX SBOM | `sca-reports` |
+| Maven выполняет unit- и интеграционные тесты, Spotless проверяет форматирование | `maven-tests` |
+| Docker и CLI E2E проверяют образ `linux/amd64` | `e2e-tests` |
+| GHCR принимает образ с тем же ID, который был у образа в E2E | Тег, digest и ID образа в сводке job публикации |
+| Ansible разворачивает образ по digest и повторяет проверку с теми же параметрами | `deployment-evidence` |
+
+Публикация и деплой выполняются только для успешного `push` в `main`.
+Тег публикуется как `ghcr.io/<owner>/personal-finance-manager:<commit-sha>`
+с полным SHA коммита. Ansible получает ссылку вида
+`ghcr.io/<owner>/personal-finance-manager@sha256:<digest>`. Jobs используют
+временный `GITHUB_TOKEN` с правами записи и чтения пакета соответственно.
+
+### Настройка сервера
+
+Нужен отдельный Linux-сервер amd64 с Docker Engine, доступом по SSH с
+GitHub-hosted runners и системным Python 3 с пакетом `requests` для
+Ansible. На Ubuntu пакет устанавливается через
+`sudo apt-get install python3-requests`. Пользователю деплоя нужен доступ
+к сокету Docker.
+
+В **Settings → Secrets and variables → Actions** задайте секреты репозитория.
+
+| Секрет | Значение |
+| --- | --- |
+| `DEPLOY_HOST` | Имя хоста или IP сервера |
+| `DEPLOY_USER` | SSH-пользователь с доступом к Docker |
+| `DEPLOY_PORT` | SSH-порт, если он отличается от 22 |
+| `DEPLOY_SSH_KEY` | Многострочный закрытый ключ автоматизации |
+| `DEPLOY_KNOWN_HOSTS` | Строка OpenSSH `known_hosts` с доверенным публичным ключом хоста |
+
+Сверьте публичный ключ хоста через консоль сервера или другой доверенный канал.
+Для нестандартного SSH-порта запись в `known_hosts` использует формат
+`[хост]:порт`. SSH работает в режиме строгой проверки ключа.
+
+Ansible держит контейнер `personal-finance-manager` в интерактивном режиме
+и сохраняет рабочий каталог в томе `personal-finance-manager-data`.
+После запуска Ansible проверяет права записи на том и выполняет `help` и
+`exit` в отдельном процессе внутри контейнера с временным рабочим каталогом.
+Повторный прогон обязан завершиться с `changed=0`.
+Для работы запустите на сервере:
+
+```shell
+docker attach personal-finance-manager
+```
+
+Чтобы сохранить кошелёк перед обновлением контейнера, выполните `logout`.
+Отсоединиться от консоли можно сочетанием `Ctrl+P`, затем `Ctrl+Q`.
 
 ## Известные ограничения
 

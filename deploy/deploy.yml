@@ -1,0 +1,95 @@
+---
+- name: Deploy Personal Finance Manager
+  hosts: finance
+  gather_facts: false
+  vars:
+    image_ref: "{{ lookup('ansible.builtin.env', 'DEPLOY_IMAGE') }}"
+    application_container: personal-finance-manager
+    data_volume: personal-finance-manager-data
+
+  tasks:
+    - name: Require an image digest
+      ansible.builtin.assert:
+        that:
+          - "image_ref is match('^[a-z0-9][a-z0-9.:-]*/[a-z0-9][a-z0-9._/-]*@sha256:[a-f0-9]{64}$')"
+        fail_msg: Supply DEPLOY_IMAGE as a registry image reference with a SHA-256 digest.
+
+    - name: Connect to deployment host
+      ansible.builtin.wait_for_connection:
+        timeout: 30
+
+    - name: Inspect requested image in Docker
+      community.docker.docker_image_info:
+        name: "{{ image_ref }}"
+      register: local_image
+
+    - name: Pull requested digest when absent
+      when: local_image.images | length == 0
+      block:
+        - name: Create temporary Docker config directory
+          ansible.builtin.tempfile:
+            state: directory
+          register: docker_config
+
+        - name: Authenticate to the image registry
+          community.docker.docker_login:
+            registry_url: "{{ image_ref.split('/')[0] }}"
+            username: "{{ lookup('ansible.builtin.env', 'REGISTRY_USERNAME') }}"
+            password: "{{ lookup('ansible.builtin.env', 'REGISTRY_TOKEN') }}"
+            config_path: "{{ docker_config.path }}/config.json"
+          no_log: true
+
+        - name: Pull published image by digest
+          community.docker.docker_image_pull:
+            name: "{{ image_ref }}"
+          environment:
+            DOCKER_CONFIG: "{{ docker_config.path }}"
+
+      always:
+        - name: Remove temporary Docker configuration
+          ansible.builtin.file:
+            path: "{{ docker_config.path }}"
+            state: absent
+          when: docker_config.path is defined
+
+    - name: Ensure the finance data volume exists
+      community.docker.docker_volume:
+        name: "{{ data_volume }}"
+        state: present
+
+    - name: Start the interactive finance application
+      community.docker.docker_container:
+        name: "{{ application_container }}"
+        image: "{{ image_ref }}"
+        pull: never
+        state: started
+        init: true
+        interactive: true
+        tty: true
+        restart_policy: unless-stopped
+        log_driver: none
+        mounts:
+          - type: volume
+            source: "{{ data_volume }}"
+            target: /app/work
+
+    - name: Check CLI in the running container
+      community.docker.docker_container_exec:
+        container: "{{ application_container }}"
+        argv:
+          - /bin/sh
+          - -ec
+          - |
+            test -w /app/work/data
+            test -w /app/work/exports
+            scratch=$(mktemp -d)
+            trap 'rm -rf -- "$scratch"' EXIT
+            cd "$scratch"
+            output=$(printf 'help\nexit\n' | java -jar /app/app.jar)
+            printf '%s\n' "$output" | grep -Fq 'history'
+            printf '%s\n' "$output" | grep -Fq 'До свидания!'
+      register: cli_check
+      changed_when: false
+      until: cli_check.rc | default(1) == 0
+      retries: 5
+      delay: 2
